@@ -1,26 +1,76 @@
 @import "tailwindcss";
 
+/* Salon identity: black and white only. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+  --bg: #000000; --card: #0c0c0c; --ink: #f5f5f5; --muted: #949494; --line: #242424; --line-strong: #4a4a4a;
+  --brand: #000000; --accent: #ffffff; --accent-ink: #000000; --ok: #ffffff; --bad: #ffffff; --warn: #ffffff; --chip: #181818;
 }
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-cairo), system-ui, sans-serif;
+  --font-display: var(--font-display-ar), var(--font-cairo), serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html { background: var(--bg); }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-cairo), Tahoma, sans-serif; -webkit-tap-highlight-color: transparent; }
+h1, h2, .display { font-family: var(--font-display-ar), var(--font-cairo), serif; letter-spacing: .01em; }
+input[type="checkbox"] { accent-color: #fff; width: 20px; height: 20px; flex: none; }
+
+/* Thin double rule used under titles and brand marks */
+.rule { height: 4px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line-strong); width: 56px; }
+
+.card { background: linear-gradient(180deg, #111 0%, #0a0a0a 100%); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+.card-focus { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+/* 16px keeps iOS from zooming into focused fields */
+.input { width: 100%; min-height: 48px; font: inherit; font-size: 16px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.input:focus { outline: none; border-color: var(--ink); }
+
+.btn { font: inherit; cursor: pointer; border: 1px solid var(--line-strong); background: transparent; color: var(--ink); min-height: 46px; padding: 8px 18px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; text-align: center; transition: background .15s, border-color .15s, transform .05s; }
+.btn:hover { border-color: var(--ink); }
+.btn:active { transform: scale(.98); }
+.btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.btn-primary:hover { background: #dcdcdc; }
+.btn-sm { min-height: 40px; padding: 4px 14px; font-size: 14px; }
+.btn-bad { color: var(--muted); border-style: dashed; }
+.btn-bad:hover { color: var(--ink); }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.badge { display: inline-block; padding: 1px 10px; border-radius: 99px; font-size: 12px; background: var(--chip); border: 1px solid var(--line-strong); white-space: nowrap; }
+.alert, .ok-alert { border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; display: flex; gap: 10px; }
+.alert { border: 1px solid var(--ink); background: var(--chip); font-weight: 700; }
+.alert::before { content: "!"; font-weight: 800; }
+.ok-alert { background: var(--ink); color: #000; }
+.ok-alert::before { content: "✓"; font-weight: 800; }
+
+/* Tables: real tables on wide screens, stacked cards on phones (labels come from data-label). */
+.tw table { border-collapse: collapse; width: 100%; }
+@media (min-width: 768px) {
+  .tw { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
+  .tw th, .tw td { padding: 13px 14px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .tw th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .tw tr:last-child td { border-bottom: 0; }
+}
+@media (max-width: 767px) {
+  .tw table, .tw tbody, .tw tr { display: block; }
+  .tw thead { display: none; }
+  .tw tr { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 6px 16px; margin-bottom: 10px; }
+  .tw td { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }
+  .tw td[dir="ltr"] { flex-direction: row-reverse; }
+  .tw td::before { content: attr(data-label); color: var(--muted); font-size: 12.5px; flex: none; direction: rtl; }
+  .tw td:last-child { border-bottom: 0; }
+  .tw td[data-label=""] { justify-content: flex-end; }
+  .tw td:empty { display: none; }
+  .tw > div:not(:has(table)) { background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+
+/* QR codes and printed pages stay black on white */
+@media print {
+  :root { color-scheme: light; --bg: #fff; --card: #fff; --ink: #000; --muted: #444; --line: #ccc; --line-strong: #888; --chip: #fff; }
+  .card { background: #fff; }
+  .app-chrome, .btn, .alert, .ok-alert { display: none !important; }
+  main { padding: 0 !important; }
 }

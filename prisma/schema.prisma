@@ -1,0 +1,328 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Auth ----------
+model User {
+  id           String   @id @default(cuid())
+  name         String?
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  accounts     Account[]
+  sessions     Session[]
+  appointments Appointment[]
+  expenses     Expense[]
+  loginCode    LoginCode?
+}
+
+// One pending e-mail sign-in code per user; only its HMAC is stored.
+model LoginCode {
+  userId    String   @id
+  codeHash  String
+  expiresAt DateTime
+  sentAt    DateTime
+  attempts  Int      @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ---------- Settings ----------
+model BusinessSettings {
+  id             Int      @id @default(1)
+  shopName       String   @default("صالون الحلاقة")
+  phone          String?
+  whatsapp       String?
+  address        String?
+  mapPlace       String?
+  currency       String   @default("ILS")
+  timezone       String   @default("Asia/Jerusalem")
+  bufferMinutes  Int      @default(0)
+  updatedAt      DateTime @updatedAt
+}
+
+// ---------- Core data ----------
+model Customer {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String?  @unique
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  appointments Appointment[]
+  tickets      QueueTicket[]
+  orders       ServiceOrder[]
+
+  @@index([name])
+}
+
+model Service {
+  id              String   @id @default(cuid())
+  name            String
+  description     String?
+  price           Decimal  @db.Decimal(10, 2)
+  durationMinutes Int
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  appointmentItems AppointmentItem[]
+  orderItems       OrderItem[]
+  materials        ServiceMaterial[]
+}
+
+enum AppointmentStatus {
+  BOOKED
+  CONFIRMED
+  CANCELLED
+  NO_SHOW
+  CONVERTED
+}
+
+model Appointment {
+  id          String            @id @default(cuid())
+  customerId  String
+  createdById String?
+  startAt     DateTime
+  endAt       DateTime
+  status      AppointmentStatus @default(BOOKED)
+  notes       String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  customer  Customer          @relation(fields: [customerId], references: [id])
+  createdBy User?             @relation(fields: [createdById], references: [id])
+  items     AppointmentItem[]
+  ticket    QueueTicket?
+
+  @@index([startAt])
+  @@index([status])
+}
+
+// Snapshot of the service at booking time
+model AppointmentItem {
+  id              String  @id @default(cuid())
+  appointmentId   String
+  serviceId       String?
+  serviceName     String
+  price           Decimal @db.Decimal(10, 2)
+  durationMinutes Int
+  quantity        Int     @default(1)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  service     Service?    @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+}
+
+// ---------- Queue ----------
+enum TicketStatus {
+  BOOKED
+  WAITING
+  CALLED
+  IN_SERVICE
+  COMPLETED
+  SKIPPED
+  CANCELLED
+  NO_SHOW
+}
+
+model QueueTicket {
+  id             String       @id @default(cuid())
+  ticketNumber   String       // human readable, e.g. BF-004 (unique per queue date)
+  publicToken    String       @unique // random, unguessable
+  queueDate      DateTime     @db.Date
+  position       Int          @default(0)
+  status         TicketStatus @default(WAITING)
+  customerId     String?
+  appointmentId  String?      @unique
+  estimatedWaitMinutes Int?
+  checkedInAt    DateTime?
+  calledAt       DateTime?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  customer    Customer?     @relation(fields: [customerId], references: [id])
+  appointment Appointment?  @relation(fields: [appointmentId], references: [id])
+  order       ServiceOrder?
+
+  @@unique([queueDate, ticketNumber])
+  @@index([queueDate, status, position])
+}
+
+// ---------- Orders & payments ----------
+enum OrderStatus {
+  OPEN
+  COMPLETED
+  CANCELLED
+}
+
+model ServiceOrder {
+  id          String      @id @default(cuid())
+  customerId  String?
+  ticketId    String?     @unique
+  status      OrderStatus @default(OPEN)
+  completedAt DateTime?
+  stockApplied Boolean    @default(false) // guards against duplicate consumption on retry
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  customer Customer?     @relation(fields: [customerId], references: [id])
+  ticket   QueueTicket?  @relation(fields: [ticketId], references: [id])
+  items    OrderItem[]
+  payments Payment[]
+  stockMovements StockMovement[]
+}
+
+model OrderItem {
+  id              String  @id @default(cuid())
+  orderId         String
+  serviceId       String?
+  serviceName     String
+  price           Decimal @db.Decimal(10, 2)
+  durationMinutes Int
+  quantity        Int     @default(1)
+
+  order   ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  service Service?     @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  DIGITAL
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  orderId        String
+  amount         Decimal       @db.Decimal(10, 2)
+  method         PaymentMethod
+  reference      String?
+  idempotencyKey String?       @unique // prevents duplicate payments on retried requests
+  paidAt         DateTime      @default(now())
+
+  order ServiceOrder @relation(fields: [orderId], references: [id])
+
+  @@index([paidAt])
+}
+
+// ---------- Expenses ----------
+enum ExpenseCategory {
+  RENT
+  ELECTRICITY
+  WATER
+  SUPPLIES
+  MAINTENANCE
+  INTERNET
+  OTHER
+}
+
+model Expense {
+  id          String          @id @default(cuid())
+  title       String
+  category    ExpenseCategory @default(OTHER)
+  amount      Decimal         @db.Decimal(10, 2)
+  description String?
+  expenseDate DateTime        @db.Date
+  createdById String?
+  createdAt   DateTime        @default(now())
+
+  createdBy User? @relation(fields: [createdById], references: [id])
+
+  @@index([expenseDate])
+}
+
+// ---------- Inventory ----------
+enum StockMovementType {
+  PURCHASE
+  CONSUMPTION
+  ADJUSTMENT
+}
+
+model InventoryItem {
+  id            String   @id @default(cuid())
+  name          String
+  unit          String
+  quantity      Decimal  @default(0) @db.Decimal(12, 3)
+  minQuantity   Decimal  @default(0) @db.Decimal(12, 3)
+  purchasePrice Decimal? @db.Decimal(10, 2)
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  materials ServiceMaterial[]
+  movements StockMovement[]
+}
+
+model ServiceMaterial {
+  id              String  @id @default(cuid())
+  serviceId       String
+  inventoryItemId String
+  quantity        Decimal @db.Decimal(12, 3)
+
+  service       Service       @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, inventoryItemId])
+}
+
+model StockMovement {
+  id              String            @id @default(cuid())
+  inventoryItemId String
+  type            StockMovementType
+  quantity        Decimal           @db.Decimal(12, 3) // signed: negative for consumption
+  note            String?
+  orderId         String?
+  createdAt       DateTime          @default(now())
+
+  inventoryItem InventoryItem  @relation(fields: [inventoryItemId], references: [id])
+  order         ServiceOrder?  @relation(fields: [orderId], references: [id])
+
+  // one consumption row per item per order -> retries cannot double-deduct
+  @@unique([orderId, inventoryItemId, type])
+  @@index([inventoryItemId, createdAt])
+}

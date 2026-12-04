@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BarberFlow
 
-## Getting Started
+نظام إدارة صالون حلاقة + طابور ذكي (Next.js, Prisma, PostgreSQL, Auth.js).
+المواصفات: `../BarberFlow_Project_Specification.md`
 
-First, run the development server:
+## التشغيل لأول مرة
 
-```bash
+1. أنشئ قاعدة PostgreSQL على Neon وانسخ رابط الاتصال إلى `DATABASE_URL` في `.env`.
+2. غيّر `OWNER_EMAIL` و `OWNER_PASSWORD` في `.env` (8 أحرف على الأقل).
+3. نفّذ:
+
+```powershell
+npm run db:migrate -- --name init
+npm run db:seed
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+4. افتح http://localhost:3000 وسجّل الدخول.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## الحالة
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- المرحلة 1 (الأساس + تسجيل الدخول + الواجهة RTL): جاهزة
+- المرحلة 2 (العملاء، الخدمات، المواعيد + تذكرة QR token، الإعدادات): جاهزة
+- المرحلة 3 (زبون بدون موعد، دور واحد بزرّين (تم / إلغاء)، ترتيب الطابور، صفحة QR العامة `/q/[token]`، تقدير الانتظار، واتساب): جاهزة
+- المرحلة 4 (الطلبات، المصروفات، الملخص اليومي والشهري): جاهزة. المحل كاش فقط: الطلب المكتمل يُعتبر مدفوعاً، بدون شاشة دفع أو دفع جزئي
+- المرحلتان 5-6 (المخزون، التقارير): لاحقاً
 
-## Learn More
+لكي يعمل رمز QR على جوال الزبون أضف `APP_URL="https://عنوان-موقعك"` إلى `.env` بعد النشر.
 
-To learn more about Next.js, take a look at the following resources:
+اختبار منطق التقدير: `npm test`
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+النموذج الأولي القديم (localStorage) في `../legacy/prototype.html`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## التجربة من التلفون
 
-## Deploy on Vercel
+على نفس شبكة Wi-Fi: شغّل `start-phone.bat` (دبل كلك) وافتح على التلفون العنوان الذي يظهر. اترك النافذة مفتوحة.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## رمز التحقق على الإيميل
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+أضف إلى ملف `.env` ثم أعد تشغيل السيرفر:
+
+```
+RESEND_API_KEY="re_..."
+```
+
+- الدخول يصير: إيميل وكلمة مرور، ثم رمز من 6 أرقام يصل إلى إيميل الحساب (صالح 10 دقائق، 5 محاولات).
+- بدون دومين موثّق في Resend لا تصل الرسائل إلا لإيميل صاحب حساب Resend. للإرسال لغيره وثّق دومين وأضف `RESEND_FROM="صالون <login@yourdomain.com>"`.
+- إذا تعطّل الإرسال، احذف `RESEND_API_KEY` وأعد التشغيل فيرجع الدخول بكلمة المرور فقط.
+- بعد 10 محاولات كلمة مرور فاشلة يتوقف الدخول لذلك الإيميل 15 دقيقة.
+
+## إضافة حساب دخول
+
+`npm run user:add` ثم اكتب الإيميل وكلمة المرور (إذا كان الإيميل موجوداً تتغير كلمة مروره).
