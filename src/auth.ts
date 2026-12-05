@@ -8,7 +8,8 @@ import { checkPassword } from "@/lib/password";
 const creds = z.object({ email: z.string().email(), password: z.string().min(1), code: z.string().max(20).optional() });
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 14 },
+  // The owner stays signed in: 90 days, renewed on every visit.
+  session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 90 },
   pages: { signIn: "/login" },
   providers: [
     Credentials({

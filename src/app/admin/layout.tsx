@@ -1,13 +1,14 @@
 import { redirect } from "next/navigation";
 import { auth, signOut } from "@/auth";
 import { getSettings } from "@/lib/settings";
+import { ownerAppMetadata } from "@/lib/pwa";
 import { BottomNav, SideNav } from "@/components/Nav";
 import Brand from "@/components/Brand";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata() {
-  return { title: (await getSettings()).shopName };
+  return ownerAppMetadata((await getSettings()).shopName);
 }
 
 function Logout() {
